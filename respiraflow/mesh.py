@@ -65,13 +65,27 @@ def face_quadrature(quads: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarr
     return positions, weights, area_vectors[:, :, 2].sum(axis=1)
 
 
-def inlet_profile(mesh: Mesh, config: Config) -> tuple[np.ndarray, np.ndarray]:
-    positions, weights, signed_area = face_quadrature(mesh.face_points[mesh.patches['inlet']])
+def inlet_profile(mesh: Mesh, config: Config, *, quartic: bool = False) -> tuple[np.ndarray, np.ndarray]:
+    quads = mesh.points[mesh.faces[mesh.patches['inlet']]]
+    positions, weights, signed_area = face_quadrature(quads)
     if np.any(signed_area >= 0):
         raise ValueError('Inlet faces must point upstream')
     radius_squared = np.sum(positions[..., :2] ** 2, axis=-1)
     axial_velocity = 2 * config.mean_velocity_m_s * (1 - radius_squared / config.radius_m**2)
     area = weights.sum(axis=(1, 2))
+    if quartic:
+        # On each triangle, three-point Gauss integration in both reference
+        # directions integrates the quartic and the triangular Jacobian exactly.
+        abscissa, weight = np.polynomial.legendre.leggauss(3)
+        s, t = np.meshgrid((abscissa + 1) / 2, (abscissa + 1) / 2, indexing='ij')
+        barycentric = np.stack((1 - s, s * (1 - t), s * t), axis=-1).reshape(-1, 3)
+        xy = np.einsum('ij,ftjk->ftik', barycentric, quads[:, [[0, 1, 2], [0, 2, 3]], :2])
+        radius_squared = np.sum(xy**2, axis=-1) / config.radius_m**2
+        normalized_weights = (np.outer(weight, weight) * s / 2).ravel()
+        triangle_mean = (1 - radius_squared**2) @ normalized_weights
+        triangle_area = weights.sum(axis=-1)
+        return (1.5 * config.mean_velocity_m_s * (triangle_mean * triangle_area).sum(axis=1)
+                / area), area
     face_velocity = (axial_velocity * weights).sum(axis=(1, 2)) / area
     return face_velocity, area
 

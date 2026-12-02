@@ -60,9 +60,9 @@ class Trachea:
             raise ValueError('Mesh needs [odd core >= 3, radial, axial] positive cell counts')
         if type(self.max_iterations) is not int or self.max_iterations < 2:
             raise ValueError('max_iterations must be an integer of at least 2')
+        stations = self.axial_stations
         for z in (*self.sections, self.stenosis_start_m, self.stenosis_end_m):
-            index = z / self.dz
-            if not math.isclose(index, round(index), abs_tol=1e-9, rel_tol=0):
+            if not np.any(np.isclose(stations, z, atol=1e-11, rtol=0)):
                 raise ValueError(f'z = {z:g} m is not an axial mesh station')
 
     @property
@@ -81,6 +81,14 @@ class Trachea:
     @property
     def dz(self) -> float:
         return self.length_m / self.mesh[2]
+
+    @property
+    def axial_stations(self) -> np.ndarray:
+        return np.arange(self.mesh[2] + 1) * self.dz
+
+    @property
+    def axial_grading(self) -> str:
+        return '1'
 
     @property
     def meshes(self) -> dict[str, list[int]]:
@@ -102,8 +110,8 @@ class Trachea:
         return self.radius_m - (self.radius_m - self.minimum_radius_m) * np.sin(np.pi * s)**2
 
 
-def prepare_case(case: Path, cfg: Trachea, label: str) -> tuple[Mesh, dict]:
-    block_mesh(case, cfg, 'matched')
+def prepare_case(case: Path, cfg: Trachea, label: str, *, quartic_inlet: bool = False) -> tuple[Mesh, dict]:
+    block_mesh(case, cfg, 'matched', axial_grading=cfg.axial_grading)
     write_controls(case, cfg)
     run_tool(case, 'blockMesh')
     mesh = read_mesh(case)
@@ -117,20 +125,21 @@ def prepare_case(case: Path, cfg: Trachea, label: str) -> tuple[Mesh, dict]:
     log, _ = run_tool(case, 'checkMesh', '-allGeometry', '-allTopology')
     quality = mesh_quality(log)
     wall = mesh.points[np.unique(mesh.faces[mesh.patches['wall']])]
-    stations = np.arange(cfg.mesh[2] + 1) * cfg.dz
+    stations = cfg.axial_stations
     if (mesh.cells != cfg.faces_per_section * cfg.mesh[2]
             or not np.allclose(np.unique(np.round(wall[:, 2], 12)), stations, rtol=0, atol=1e-11)
             or not np.allclose(np.linalg.norm(wall[:, :2], axis=1), cfg.radius(wall[:, 2], label),
                                rtol=0, atol=1e-11)):
         raise ValueError(f'{label}: generated mesh differs from the specified geometry')
-    speed, area = inlet_profile(mesh, cfg)
+    speed, area = inlet_profile(mesh, cfg, quartic=quartic_inlet)
     scale = write_fields(case, cfg, speed, area)
     (case / 'airway.foam').touch()
     return mesh, {'cells': mesh.cells, 'mesh_points': len(mesh.points), 'quality': quality,
                   'inlet_area_m2': float(area.sum()), 'inlet_profile_scale': scale}
 
 
-def verify_pair(root: Path, cfg: Trachea, normal: Mesh, stenotic: Mesh) -> None:
+def verify_pair(root: Path, cfg: Trachea, normal: Mesh, stenotic: Mesh,
+                *, folders: tuple[str, str] = CASES) -> None:
     if (normal.patches != stenotic.patches
             or any(not np.array_equal(getattr(normal, key), getattr(stenotic, key))
                    for key in ('faces', 'owner', 'neighbour'))):
@@ -145,5 +154,5 @@ def verify_pair(root: Path, cfg: Trachea, normal: Mesh, stenotic: Mesh) -> None:
         raise ValueError('Matched mesh points differ outside the prescribed radial mapping')
     for filename in ('0/U', '0/p', 'constant/physicalProperties', 'constant/momentumTransport',
                      'system/blockMeshDict', 'system/controlDict', 'system/fvSchemes', 'system/fvSolution'):
-        if (root / 'normal' / filename).read_bytes() != (root / 'stenotic' / filename).read_bytes():
+        if (root / folders[0] / filename).read_bytes() != (root / folders[1] / filename).read_bytes():
             raise ValueError(f'Matched case inputs differ in {filename}')

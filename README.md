@@ -79,3 +79,20 @@ Load the Windows Python and FoamWin environment above, then run from the reposit
 ```
 
 Replace the Phase 2 path with an accepted local run to reuse its two reference solutions. Omitting `--phase2-run` solves the references first. The cases run sequentially and save their original logs. Each completed case records mesh quality, residual history, plane averages and the velocity samples. The run directory also holds the study manifest, verification checks, comparison CSV and plots. The case folders and solver fields live under the ignored `results/` directory.
+
+## Reproduce Phase 4
+
+Phase 4 runs six mesh cases followed by one inlet-profile variant and two throat-radius variants. The medium symmetric mesh supplies the shared reference. See the [protocol](docs/phase4_protocol.md), [configuration](configs/phase4.json) and [technical report](reports/phase4/report.md).
+
+Load the Python and FoamWin environment above and use fresh paths under `results/`.
+
+```powershell
+.\.venv\Scripts\python.exe -m respiraflow.phase4 --output results/phase4-new-run
+.\.venv\Scripts\python.exe -m respiraflow.phase4_eccentric --phase3-run results/phase3-run-01 --output results/phase4-new-run/eccentric-audit --diagnostic
+.\.venv\Scripts\python.exe -m respiraflow.phase4_report --run results/phase4-new-run --audit results/phase4-new-run/eccentric-audit --output results/phase4-new-run/figures
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+```
+
+The study's `comparison.csv` contains signed absolute and relative changes from accepted case pairs. `verification.json` records per-case checks and the separate 2% engineering screen. Exit code 0 means all study cases were accepted, 2 means comparisons were withheld after failed checks, and 1 means a setup or execution error. The eccentric audit needs the four local Phase 3 attempts. Omit `--diagnostic` to extract their evidence without another solve.
+
+The two local eccentric evidence archives are documented in the [retention and restore notes](docs/phase4_eccentric_evidence.md). The separate [momentum-relaxation diagnostic](reports/phase4/eccentric_relaxation_diagnostic.md) records the second Phase 4 eccentric test.

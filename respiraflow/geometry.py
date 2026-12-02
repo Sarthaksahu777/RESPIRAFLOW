@@ -22,7 +22,7 @@ def write_dictionary(path: Path, body: str, kind: str = 'dictionary') -> None:
     path.write_text(header(path.name, kind) + body, encoding='ascii')
 
 
-def block_mesh(case: Path, config: Config, label: str) -> None:
+def block_mesh(case: Path, config: Config, label: str, *, axial_grading: str = '1') -> None:
     core, radial, axial = config.meshes[label]
     radius = config.radius_m
     signs = [(-1, -1), (1, -1), (1, 1), (-1, 1)]
@@ -44,7 +44,8 @@ def block_mesh(case: Path, config: Config, label: str) -> None:
     for index, quad in enumerate(quads):
         top = tuple(i + 8 for i in quad)
         points = ' '.join(map(str, (*quad, *top)))
-        blocks.append(f'    hex ({points}) ({core} {radial if index else core} {axial}) simpleGrading (1 1 1)')
+        blocks.append(f'    hex ({points}) ({core} {radial if index else core} {axial}) '
+                      f'simpleGrading (1 1 {axial_grading})')
         patches['inlet'].append(tuple(reversed(quad)))
         patches['outlet'].append(top)
         if index:

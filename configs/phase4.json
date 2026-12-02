@@ -1,0 +1,9 @@
+{
+  "meshes": {
+    "coarse": {"core": 7, "radial": 4, "axial_divisions": [32, 8, 32, 16, 32]},
+    "medium": {"core": 11, "radial": 6, "axial_divisions": [48, 12, 48, 24, 48]},
+    "fine": {"core": 17, "radial": 9, "axial_divisions": [72, 18, 72, 36, 72]}
+  },
+  "mesh_change_limit_pct": 2.0,
+  "throat_radius_change_fraction": 0.01
+}

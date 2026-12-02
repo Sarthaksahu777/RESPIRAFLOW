@@ -79,13 +79,15 @@ def measure_trachea(case: Path, mesh: Mesh, cfg: Trachea, label: str, log: str) 
     downstream_flux = internal_flux[ids] * np.sign(signed_area[internal])
     xy = np.einsum('fti,ftij->fj', weights[internal], positions[internal, ..., :2]) / area[:, None]
     z = quads[internal, 0, 2]
-    station_ids = np.rint(z / cfg.dz).astype(int)
-    layers = np.arange(cfg.mesh[2] + 1)
-    layer_radii = cfg.radius(layers * cfg.dz, label)
+    axial_stations = cfg.axial_stations
+    midpoints = (axial_stations[:-1] + axial_stations[1:]) / 2
+    station_ids = np.searchsorted(midpoints, z)
+    layers = range(1, cfg.mesh[2])
+    layer_radii = cfg.radius(axial_stations, label)
     left, right = layer_radii[:-1], layer_radii[1:]
     # Area varies as the square of the linearly interpolated radius in a mesh layer.
     offset = (left**2 + 2 * left * right + 3 * right**2) / (4 * (left**2 + left * right + right**2))
-    cell_z = (layers[:-1] + offset) * cfg.dz
+    cell_z = axial_stations[:-1] + offset * np.diff(axial_stations)
     z_below, z_above = cell_z[station_ids - 1], cell_z[station_ids]
     below_weight = (z_above - z) / (z_above - z_below)
     owner_weight = np.where(signed_area[internal] > 0, below_weight, 1 - below_weight)
@@ -95,17 +97,17 @@ def measure_trachea(case: Path, mesh: Mesh, cfg: Trachea, label: str, log: str) 
     face_speed = np.linalg.norm(face_u, axis=1)
     radius = np.linalg.norm(xy, axis=1)
 
-    sample_names = {round(z / cfg.dz): name for name, z in zip(SECTIONS, cfg.sections)}
+    sample_names = dict(zip(np.searchsorted(midpoints, cfg.sections), SECTIONS))
     columns = ['z_m', 'area_m2', 'pressure_pa', 'flow_m3_s', 'mean_velocity_m_s',
                'max_sampled_speed_m_s', 'min_sampled_axial_velocity_m_s']
     stations, samples = [], {}
-    for layer in layers[1:-1]:
+    for layer in layers:
         mask = station_ids == layer
         if mask.sum() != cfg.faces_per_section:
             raise ValueError(f'Unexpected cross-section face count at station {layer}')
         section_area = float(area[mask].sum())
         flow = float(downstream_flux[mask].sum())
-        row = [layer * cfg.dz, section_area, float(np.average(face_p[mask], weights=area[mask])),
+        row = [axial_stations[layer], section_area, float(np.average(face_p[mask], weights=area[mask])),
                flow, flow / section_area, float(face_speed[mask].max()), float(face_u[mask, 2].min())]
         stations.append(row)
         if layer in sample_names:

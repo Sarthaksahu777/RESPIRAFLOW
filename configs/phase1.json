@@ -1,0 +1,21 @@
+{
+  "diameter_m": 0.020,
+  "length_m": 0.50,
+  "temperature_c": 20.0,
+  "density_kg_m3": 1.204,
+  "dynamic_viscosity_pa_s": 1.81e-5,
+  "mean_velocity_m_s": 0.50,
+  "outlet_gauge_pressure_pa": 0.0,
+  "pressure_planes_m": [0.10, 0.40],
+  "profile_plane_m": 0.25,
+  "meshes": {
+    "coarse": [7, 4, 40],
+    "medium": [11, 6, 60],
+    "fine": [17, 9, 80]
+  },
+  "max_iterations": 2000,
+  "initial_residual_limit": 1e-7,
+  "mass_imbalance_limit_pct": 0.5,
+  "medium_to_fine_limit_pct": 2.0,
+  "fine_pressure_error_limit_pct": 5.0
+}

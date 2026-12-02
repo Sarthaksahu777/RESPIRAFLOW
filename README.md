@@ -53,3 +53,16 @@ The analytical command and the tests in `test_benchmark.py` also work with Pytho
 The run directory contains the exact configuration and package versions, a technical report, verification JSON, comparison CSV and inspection PNGs. Each mesh directory retains the OpenFOAM dictionaries, the generated mesh, solved `U`, `p` and `phi` fields, and the tool logs and sampled data. Open a case's `pipe.foam` in ParaView if available. Native `p` is kinematic pressure in m²/s². The Python output converts it to Pa using the configured density.
 
 Physical values and thresholds live in [the Phase 1 configuration](configs/phase1.json). When changing the sampling locations or axial mesh counts, keep all three sampling stations on interior mesh faces for every mesh.
+
+## Reproduce Phase 2
+
+Phase 2 runs a matched pair of idealised tracheal cases with the same air properties, parabolic inlet flow, outlet pressure and steady laminar solver. The stenotic case has one smooth 50% area reduction. See the [comparison report](reports/phase2/report.md) and [configuration](configs/phase2.json).
+
+With the same Windows Python and FoamWin environment loaded as above, run from the repository root and use a new output directory.
+
+```powershell
+.\.venv\Scripts\python.exe -m respiraflow.phase2 --output results/phase2-new-run
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+```
+
+The Phase 2 driver builds the two O-grids, applies the cosine radial mapping to the stenotic mesh points, compares the geometry and case inputs, and runs `checkMesh` and `foamRun`. Reproduce the narrowed mesh with the driver, since running `blockMesh` alone produces the straight template. Exit code 0 means the numerical checks passed, 2 means a recorded check failed, and 1 means an execution error. The output includes the report, six figures, comparison CSV, verification JSON, run settings and both complete cases. Open either case's `airway.foam` in ParaView to inspect the native fields. Native pressure is kinematic and the analysis outputs static gauge pressure in Pa.

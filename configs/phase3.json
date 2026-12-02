@@ -1,0 +1,6 @@
+{
+  "area_reductions": [0.25, 0.50, 0.65],
+  "lengths_m": [0.010, 0.020, 0.030],
+  "eccentricity": 1.0,
+  "flow_multipliers": [0.5, 1.0, 1.5]
+}

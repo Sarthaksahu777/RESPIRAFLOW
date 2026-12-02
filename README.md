@@ -66,3 +66,16 @@ With the same Windows Python and FoamWin environment loaded as above, run from t
 ```
 
 The Phase 2 driver builds the two O-grids, applies the cosine radial mapping to the stenotic mesh points, compares the geometry and case inputs, and runs `checkMesh` and `foamRun`. Reproduce the narrowed mesh with the driver, since running `blockMesh` alone produces the straight template. Exit code 0 means the numerical checks passed, 2 means a recorded check failed, and 1 means an execution error. The output includes the report, six figures, comparison CSV, verification JSON, run settings and both complete cases. Open either case's `airway.foam` in ParaView to inspect the native fields. Native pressure is kinematic and the analysis outputs static gauge pressure in Pa.
+
+## Reproduce Phase 3
+
+Phase 3 varies area reduction, stenosis length, eccentricity and flow rate one at a time around the Phase 2 stenotic reference. The [study configuration](configs/phase3.json) defines the levels. The [Phase 3 report](reports/phase3/report.md) gives the measured results and numerical checks.
+
+Load the Windows Python and FoamWin environment above, then run from the repository root with a new output directory.
+
+```powershell
+.\.venv\Scripts\python.exe -m respiraflow.phase3 --phase2-run results/phase2-run-03 --output results/phase3-new-run
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+```
+
+Replace the Phase 2 path with an accepted local run to reuse its two reference solutions. Omitting `--phase2-run` solves the references first. The cases run sequentially and save their original logs. Each completed case records mesh quality, residual history, plane averages and the velocity samples. The run directory also holds the study manifest, verification checks, comparison CSV and plots. The case folders and solver fields live under the ignored `results/` directory.

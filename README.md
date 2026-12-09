@@ -96,3 +96,9 @@ Load the Python and FoamWin environment above and use fresh paths under `results
 The study's `comparison.csv` contains signed absolute and relative changes from accepted case pairs. `verification.json` records per-case checks and the separate 2% engineering screen. Exit code 0 means all study cases were accepted, 2 means comparisons were withheld after failed checks, and 1 means a setup or execution error. The eccentric audit needs the four local Phase 3 attempts. Omit `--diagnostic` to extract their evidence without another solve.
 
 The two local eccentric evidence archives are documented in the [retention and restore notes](docs/phase4_eccentric_evidence.md). The separate [momentum-relaxation diagnostic](reports/phase4/eccentric_relaxation_diagnostic.md) records the second Phase 4 eccentric test.
+
+## Reproduce Phase 6
+
+Phase 6 uses the locally retained AeroPath Case 01 CT, labels and accepted Phase 5 STL. Load the Windows Python and FoamWin 14 environment above, including bundled Gmsh 4.15.2. Install the additional Python requirements from `configs/phase6-requirements.txt`. The report gives the two commands for rebuilding and checking the initial mesh, then applying the recorded correction and running the solver. The correction expects the exact original Gmsh mesh digest. [Phase 6 reproduction instructions](reports/phase6/report.md#reproduction)
+
+The Phase 6 tests run with `python -m unittest discover -s tests -p test_phase6.py` in the same environment. The study's raw meshes, solver fields and logs live in the ignored `results/` directory. The earlier four-outlet experiment and its evidence locations are documented in the [pilot report](reports/phase6/four_outlet_pilot.md).

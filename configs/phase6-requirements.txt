@@ -1,0 +1,6 @@
+trimesh==4.11.5
+scipy==1.17.1
+shapely==2.1.2
+networkx==3.6.1
+nibabel==5.4.2
+cgal==6.0.1.post202410241521

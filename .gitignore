@@ -1,6 +1,7 @@
 /.venv/
 /.tools/
 /results/
+/local_data/
 __pycache__/
 /.venv/
 /.tools/

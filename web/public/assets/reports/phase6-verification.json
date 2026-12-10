@@ -1,0 +1,85 @@
+{
+  "checks": {
+    "mesh_accepted": true,
+    "residual_convergence": true,
+    "mass_conservation": true,
+    "outlet_backflow": true
+  },
+  "accepted": true,
+  "iteration": 199.0,
+  "last_initial_residuals": {
+    "iteration": 199.0,
+    "Ux": 7.69735497054599e-08,
+    "Uy": 5.1204467970301e-08,
+    "Uz": 4.77248089869165e-08,
+    "p": 9.47289500620494e-08
+  },
+  "patch_fluxes": {
+    "inlet": {
+      "net_outward_m3_s": -9.999999999999996e-05,
+      "outward_m3_s": 0.0,
+      "inward_m3_s": 9.999999999999996e-05
+    },
+    "outlet_right": {
+      "net_outward_m3_s": 5.988104150771952e-05,
+      "outward_m3_s": 5.988104150771952e-05,
+      "inward_m3_s": -0.0,
+      "backflow_pct_of_outward": -0.0
+    },
+    "outlet_left": {
+      "net_outward_m3_s": 4.0118958394180326e-05,
+      "outward_m3_s": 4.0118958394180326e-05,
+      "inward_m3_s": -0.0,
+      "backflow_pct_of_outward": -0.0
+    },
+    "wall": {
+      "net_outward_m3_s": 0.0,
+      "outward_m3_s": 0.0,
+      "inward_m3_s": -0.0
+    }
+  },
+  "inlet_mass_kg_s": 0.00012039999999999996,
+  "outlet_mass_kg_s": 0.00012039999988188741,
+  "net_mass_imbalance_pct": 9.81001168970028e-08,
+  "inlet_target_error_pct": 4.0657581468206416e-14,
+  "wall_absolute_flux_m3_s": 0.0,
+  "cell_flux_l1_over_inlet": 8.357751514447492e-09,
+  "cell_flux_max_m3_s": 9.284473056897705e-16,
+  "outputs": {
+    "area_mean_gauge_pressure_pa": {
+      "inlet": 0.08201922110516029,
+      "outlet_right": 0.0,
+      "outlet_left": 0.0
+    },
+    "static_pressure_drop_pa": 0.08201922110516029,
+    "resistance_pa_s_m3": 820.1922110516032,
+    "peak_speed_m_s": 0.41296603603060145,
+    "peak_lps_mm": [
+      -14.265969341608,
+      -142.790798978737,
+      -196.527719794364
+    ],
+    "outlet_split_pct": {
+      "outlet_right": 59.88104156646292,
+      "outlet_left": 40.11895843353709
+    },
+    "bulk_reynolds_number": {
+      "inlet": 330.9920955666369,
+      "outlet_right": 292.91785113538896,
+      "outlet_left": 219.75664322917254
+    },
+    "speed_quantiles_m_s": {
+      "min": 3.5151675802461963e-10,
+      "p05": 0.007953650891916911,
+      "p50": 0.0693327868154281,
+      "p95": 0.29776063171981665,
+      "p99": 0.3614308315905015,
+      "max": 0.41296603603060145
+    },
+    "static_pressure_range_pa": [
+      -0.022618844174544208,
+      0.46130770874270977
+    ]
+  },
+  "solver_seconds": 200.8600815999962
+}

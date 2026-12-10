@@ -2,10 +2,11 @@ import { Canvas, useThree } from '@react-three/fiber'
 import { OrbitControls, useGLTF } from '@react-three/drei'
 import { useEffect, useRef, type ComponentRef } from 'react'
 import { Box3, Mesh, Spherical, Vector3 } from 'three'
+import type { Plane } from '../data/exhibitData'
 
 export type ViewCommand = 'reset' | 'in' | 'out' | 'left' | 'right' | 'up' | 'down' | 'pan-left' | 'pan-right' | 'pan-up' | 'pan-down'
 
-function ContextFallback({ onUnavailable }: { onUnavailable: () => void }) {
+export function ContextFallback({ onUnavailable }: { onUnavailable: () => void }) {
   const canvas = useThree(state => state.gl.domElement)
   useEffect(() => {
     canvas.addEventListener('webglcontextlost', onUnavailable)
@@ -14,23 +15,38 @@ function ContextFallback({ onUnavailable }: { onUnavailable: () => void }) {
   return null
 }
 
-function Airway({ url, onReady }: { url: string; onReady: () => void }) {
+function Airway({ url, onReady, fitHeight }: { url: string; onReady: () => void; fitHeight: number }) {
   const { scene } = useGLTF(url, false, false)
   const model = scene.getObjectByProperty('type', 'Mesh')
   const height = new Box3().setFromObject(scene).getSize(new Vector3()).y
   useEffect(onReady, [onReady, url])
   if (!(model instanceof Mesh)) throw new Error('Airway surface could not be read')
   return (
-    <mesh geometry={model.geometry} scale={3.42 / height}>
+    <mesh geometry={model.geometry} scale={fitHeight / height}>
       <meshStandardMaterial color="#47dddf" roughness={.48} metalness={.25} />
     </mesh>
   )
 }
 
-function Controls({ rotating, navigation }: {
-  rotating: boolean; navigation: { command: ViewCommand } | undefined
+const planeCamera = {
+  axial: [0, -5.4, 1.8],
+  coronal: [0, .18, 5.7],
+  sagittal: [5.7, .18, 0],
+} as const
+
+export function Controls({ rotating, navigation, plane }: {
+  rotating: boolean; navigation: { command: ViewCommand } | undefined; plane?: Plane
 }) {
   const ref = useRef<ComponentRef<typeof OrbitControls>>(null)
+  useEffect(() => {
+    const controls = ref.current
+    if (!controls || !plane) return
+    controls.target.set(0, 0, 0)
+    const [x, y, z] = planeCamera[plane]
+    controls.object.position.set(x, y, z)
+    controls.update()
+    controls.saveState()
+  }, [plane])
   useEffect(() => {
     const controls = ref.current
     if (!controls || !navigation) return
@@ -63,9 +79,11 @@ function Controls({ rotating, navigation }: {
     minDistance={2.5} maxDistance={16} autoRotate={rotating} autoRotateSpeed={.7} screenSpacePanning />
 }
 
-export default function AirwayCanvas({ url, onReady, onUnavailable, rotating, navigation }: {
+export default function AirwayCanvas({ url, onReady, onUnavailable, rotating, navigation, plane, fitHeight = 3.42 }: {
   url: string; onReady: () => void; onUnavailable: () => void; rotating: boolean;
   navigation: { command: ViewCommand } | undefined
+  plane?: Plane
+  fitHeight?: number
 }) {
   return (
     <Canvas
@@ -79,8 +97,8 @@ export default function AirwayCanvas({ url, onReady, onUnavailable, rotating, na
       <directionalLight color="#1bddfa" position={[4, -.3, -3]} intensity={2.25} />
       <directionalLight color="#366e9a" position={[3, -3, 4]} intensity={.55} />
       <ContextFallback onUnavailable={onUnavailable} />
-      <Airway url={url} onReady={onReady} />
-      <Controls rotating={rotating} navigation={navigation} />
+      <Airway url={url} onReady={onReady} fitHeight={fitHeight} />
+      <Controls rotating={rotating} navigation={navigation} plane={plane} />
     </Canvas>
   )
 }

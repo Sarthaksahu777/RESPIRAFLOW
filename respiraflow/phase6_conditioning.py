@@ -15,21 +15,30 @@ LOCAL_FACES = np.array(((1, 2, 3), (0, 3, 2), (0, 1, 3), (0, 2, 1)))
 PATCHES = ('wall', 'inlet', 'outlet_right', 'outlet_left')
 
 
-def read_tetrahedra(path: Path) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    with path.open('rb') as stream:
-        if file_digest(stream, 'sha256').hexdigest() != INPUT_SHA256:
-            raise ValueError('The mesh correction requires the recorded Case 01 HXT mesh SHA-256')
+def read_tetrahedra(path: Path, *, expected_sha=INPUT_SHA256) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    if expected_sha is not None:
+        with path.open('rb') as stream:
+            if file_digest(stream, 'sha256').hexdigest() != expected_sha:
+                raise ValueError('The mesh correction requires the recorded Case 01 HXT mesh SHA-256')
     lines = path.read_text(encoding='ascii').splitlines()
     nodes, elements = lines.index('$Nodes'), lines.index('$Elements')
-    # The verified MSH2 snapshot has contiguous one-based node labels and two tags.
-    points = np.array([line.split()[1:] for line in lines[nodes + 2:elements - 1]], dtype=float)
+    node_rows = [line.split() for line in lines[nodes + 2:lines.index('$EndNodes')]]
+    if len(node_rows) != int(lines[nodes + 1]):
+        raise ValueError('MSH2 node count mismatch')
+    labels = {int(row[0]): i for i, row in enumerate(node_rows)}
+    points = np.array([row[1:] for row in node_rows], dtype=float)
     boundaries, tetrahedra = [], []
-    for line in lines[elements + 2:-1]:
-        _, kind, _, physical, _, *indices = map(int, line.split())
+    for line in lines[elements + 2:lines.index('$EndElements')]:
+        _, kind, tag_count, *values = map(int, line.split())
+        indices = values[tag_count:]
         if kind == 2:
-            boundaries.append((physical, *[node - 1 for node in indices]))
+            if tag_count < 1 or values[0] not in range(1, 5) or len(indices) != 3:
+                raise ValueError('Invalid physical patch triangle in MSH2 mesh')
+            boundaries.append((values[0], *[labels[node] for node in indices]))
         elif kind == 4:
-            tetrahedra.append([node - 1 for node in indices])
+            tetrahedra.append([labels[node] for node in indices])
+    if not tetrahedra or not boundaries:
+        raise ValueError('MSH2 mesh lacks volume cells or physical boundary triangles')
     return points, np.array(boundaries), np.array(tetrahedra)
 
 
@@ -53,7 +62,7 @@ def interpolation_weight(left, right):
     return np.minimum(left, right) / (left + right)
 
 
-def choose_splits(tetrahedra, xyz, volumes, areas, internal, pairs):
+def choose_splits(tetrahedra, xyz, volumes, areas, internal, pairs, *, merges=MERGES, extra=(EXTRA_SPLIT,)):
     """Build each star subdivision with positive barycentric volume fractions."""
     left, right = pairs
     adjacency = np.full(len(tetrahedra) * 4, -1)
@@ -66,12 +75,13 @@ def choose_splits(tetrahedra, xyz, volumes, areas, internal, pairs):
     bad_weights = interpolation_weight(volumes[left // 4], volumes[right // 4]) < .05
     ca, cb = left[bad_weights] // 4, right[bad_weights] // 4
     larger = np.where(volumes[ca] > volumes[cb], ca, cb)
-    selected = np.setdiff1d(np.r_[np.flatnonzero(determinants < .001), larger, EXTRA_SPLIT], MERGES)
+    selected = np.setdiff1d(np.concatenate((np.flatnonzero(determinants < .001), larger,
+                                           np.asarray(extra, dtype=int))), merges)
     active = np.isin(np.arange(len(tetrahedra)), selected)
     neighbours = adjacency.clip(0)
     adjacent_volumes = volumes[neighbours // 4].copy()
     centroids = xyz.mean(axis=1)
-    for first, second in MERGES:
+    for first, second in merges:
         cells = [first, second]
         centre = np.average(centroids[cells], axis=0, weights=volumes[cells])
         for cell in cells:
@@ -152,8 +162,9 @@ def write_poly_mesh(path: Path, points, triangles, tetrahedra, cell_id) -> None:
     write_dictionary(path / 'boundary', '4\n(\n' + '\n'.join(definitions) + '\n)\n', 'polyBoundaryMesh')
 
 
-def condition_case(source_mesh: Path, case: Path) -> dict:
-    points, boundary, tetrahedra = read_tetrahedra(source_mesh)
+def condition_case(source_mesh: Path, case: Path, *, case01=True) -> dict:
+    merges, extra = (MERGES, (EXTRA_SPLIT,)) if case01 else ((), ())
+    points, boundary, tetrahedra = read_tetrahedra(source_mesh, expected_sha=INPUT_SHA256 if case01 else None)
     xyz = points[tetrahedra]
     volumes = np.abs(signed_volumes(xyz))
     face_nodes = tetrahedra[:, LOCAL_FACES]
@@ -164,7 +175,7 @@ def condition_case(source_mesh: Path, case: Path) -> dict:
     triangles = points[face_nodes]
     areas = np.cross(triangles[..., 1, :] - triangles[..., 0, :],
                      triangles[..., 2, :] - triangles[..., 0, :]) / 2
-    selected, fractions = choose_splits(tetrahedra, xyz, volumes, areas, internal, (a, b))
+    selected, fractions = choose_splits(tetrahedra, xyz, volumes, areas, internal, (a, b), merges=merges, extra=extra)
     added = np.einsum('nf,nfj->nj', fractions, xyz[selected])
     star = np.broadcast_to(np.arange(len(points), len(points) + len(selected))[:, None, None],
                            (len(selected), 4, 1))
@@ -172,7 +183,7 @@ def condition_case(source_mesh: Path, case: Path) -> dict:
     remain = np.ones(len(tetrahedra), dtype=bool)
     remain[selected] = False
     groups = np.arange(len(tetrahedra))
-    for first, second in MERGES:
+    for first, second in merges:
         shared = np.intersect1d(tetrahedra[first], tetrahedra[second])
         if len(shared) != 3:
             raise ValueError('Conditioning merge does not share one triangle')
@@ -181,6 +192,8 @@ def condition_case(source_mesh: Path, case: Path) -> dict:
                             return_inverse=True)
     write_poly_mesh(case / 'constant/polyMesh', np.vstack((points, added)), boundary,
                     np.vstack((tetrahedra[remain], children)), cell_ids)
-    return {'input_sha256': INPUT_SHA256, 'split_tetrahedra': len(selected),
-            'merged_pairs_zero_based': MERGES, 'additional_split_zero_based': EXTRA_SPLIT,
+    with source_mesh.open('rb') as stream:
+        digest = file_digest(stream, 'sha256').hexdigest()
+    return {'input_sha256': digest, 'split_tetrahedra': len(selected),
+            'merged_pairs_zero_based': merges, 'additional_split_zero_based': EXTRA_SPLIT if case01 else None,
             'cells': int(cell_ids.max()) + 1}

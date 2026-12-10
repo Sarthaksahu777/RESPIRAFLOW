@@ -33,6 +33,16 @@ The client uses React 19, TypeScript, Vite 8, Three.js, React Three Fiber, Drei,
 
 At the checkpoint, `main` and the local `origin/main` tracking ref point to `b5f8ed6` (Complete Phase 6: proximal airway CFD feasibility). Phase 5 remains at `4ea5044` in history. The index is empty. The root README and Phase Plan are modified, and `web/` plus this checkpoint are untracked. Earlier phase source, reports and native evidence were preserved. Tooling, original local data, dependency folders, browser screenshots and the production build are ignored. Phase 7 was neither committed nor pushed.
 
+## Phase 7 exhibition enhancement
+
+**10 December 2026.** The baseline for this update is Phase 7 commit `8f0fbe2`, tracked locally by `origin/main`. The earlier Git-state notes record the state before that commit.
+
+- Added a nine-stage guided walkthrough with Case 01 imaging, the reconstructed and prepared surfaces, a cut through the accepted native volume mesh, recorded CFD fields and numerical checks. The boundary diagram is labelled as illustrative.
+- Added six registered CT and mask slice pairs with anatomical direction markers and an approximately plane-linked 3D camera. The PNGs are cropped, windowed, aspect-corrected derivatives of the public Case 01 files. [AeroPath v1 and CC BY 4.0](https://doi.org/10.5281/zenodo.10069289)
+- Added five interactive comparisons, a Phase 1?6 verification matrix with partial and unsuccessful outcomes, and direct access to the Phase 6 native verification record. The case review found anatomical imaging and engineering results. Paired independent physiological measurements remain unavailable.
+- Expanded Judge Mode to ten chapters with direct exhibit links and chapter resumption. [Exhibition setup, controls and asset provenance](web/README.md)
+- All five data and asset tests and the TypeScript production build passed. The production Chrome smoke test passed with external requests blocked. It checked desktop WebGL, camera reset and context loss, the CT overlay and camera linkage, all five comparisons, Judge Mode resumption, and mobile layouts at 320 and 390 px. The build contains 56 files totalling 14.67 MB. The physical exhibition display remains to be checked on site.
+
 ## Phase 8 handoff
 
 Phase 8 begins with the evidence already checked in the Phase 1–6 reports and the exhibit. Review that evidence before choosing the final report, poster or manuscript scope.
@@ -41,3 +51,5 @@ Phase 8 begins with the evidence already checked in the Phase 1–6 reports and 
 2. Carry forward accepted results with their units, pressure-sampling definitions, prescribed flows and mesh provenance. Keep the eccentric and four-outlet failures in the record. Review the small retained carinal connection and the missing physiological validation with a supervisor.
 3. Audit claims of novelty and select figures that support only the demonstrated findings. Preserve dataset attribution and license conditions on any display derivatives.
 4. Seek domain review before making clinical or generalizability claims. Use the exhibit for scientific communication and capture any questions that need a follow-up analysis.
+
+The later AeroPath Case 03 geometry, numerical studies and exhibit work have a separate [Phase 8–15 checkpoint](RespiraFlow_PROGRESS_PHASE_8-15.md).

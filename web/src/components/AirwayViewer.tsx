@@ -2,11 +2,12 @@ import { Component, lazy, Suspense, useCallback, useEffect, useRef, useState, ty
 import { useInView, useReducedMotion } from 'motion/react'
 import { Box, Crosshair, Mouse, RotateCcw, Rotate3D, ZoomIn, ZoomOut } from 'lucide-react'
 import { asset } from '../data/projectData'
+import type { Plane } from '../data/exhibitData'
 import type { ViewCommand } from './AirwayCanvas'
 
 const AirwayCanvas = lazy(() => import('./AirwayCanvas'))
 
-class ViewerBoundary extends Component<{ children: ReactNode; onError: () => void }, { failed: boolean }> {
+export class ViewerBoundary extends Component<{ children: ReactNode; onError: () => void }, { failed: boolean }> {
   state = { failed: false }
   static getDerivedStateFromError() { return { failed: true } }
   componentDidCatch() { this.props.onError() }
@@ -14,7 +15,7 @@ class ViewerBoundary extends Component<{ children: ReactNode; onError: () => voi
 }
 
 let webglSupported: boolean | undefined
-function supportsWebGL() {
+export function supportsWebGL() {
   if (webglSupported === undefined) {
     try {
       const context = document.createElement('canvas').getContext('webgl2')
@@ -34,7 +35,10 @@ export function AirwayStill({ model = 'full', className = '' }: { model?: 'full'
     alt={model === 'full' ? 'Rendered AeroPath Case 01 trachea and bronchial tree' : 'Rendered Phase 6 proximal trachea and two capped main bronchi'} />
 }
 
-export function AirwayViewer({ model, hero = false }: { model: 'full' | 'proximal'; hero?: boolean }) {
+export function AirwayViewer({ model, hero = false, plane, researchSurface }: {
+  model: 'full' | 'proximal'; hero?: boolean; plane?: Plane
+  researchSurface?: { id: string; modelUrl: string; stillUrl: string }
+}) {
   const viewport = useRef<HTMLDivElement>(null)
   const inView = useInView(viewport, { margin: '150px 0px', once: true })
   const visible = useInView(viewport)
@@ -68,15 +72,19 @@ export function AirwayViewer({ model, hero = false }: { model: 'full' | 'proxima
             setNavigation({ command: event.shiftKey && command !== 'in' && command !== 'out' ? `pan-${command}` : command })
           }
         }}>
-        <AirwayStill model={model} className={`viewer-still ${status === 'ready' ? 'viewer-still--hidden' : ''}`} />
+        {researchSurface
+          ? <img src={researchSurface.stillUrl} alt={`AeroPath Case ${researchSurface.id} airway reconstruction`}
+              className={`viewer-still ${status === 'ready' ? 'viewer-still--hidden' : ''}`} />
+          : <AirwayStill model={model} className={`viewer-still ${status === 'ready' ? 'viewer-still--hidden' : ''}`} />}
         {inView && status !== 'fallback' && <ViewerBoundary onError={onError}>
           <Suspense fallback={null}>
-            <AirwayCanvas url={asset(`airway-${model}.glb`)} onReady={onReady} onUnavailable={onError}
-              rotating={rotating && visible && !reduced} navigation={navigation} />
+            <AirwayCanvas url={researchSurface?.modelUrl ?? asset(`airway-${model}.glb`)} onReady={onReady} onUnavailable={onError}
+              rotating={rotating && visible && !reduced} navigation={navigation} plane={plane}
+              fitHeight={researchSurface ? 3.04 : undefined} />
           </Suspense>
         </ViewerBoundary>}
       </div>
-      <div className="figure-heading"><Box size={15} aria-hidden="true" /><span>AEROPATH <i /> CASE 01</span></div>
+      <div className="figure-heading"><Box size={15} aria-hidden="true" /><span>AEROPATH <i /> CASE {researchSurface?.id ?? '01'}</span></div>
       <div className="viewport-marker" aria-hidden="true"><Crosshair size={16} /></div>
       <div className="figure-foot">
         <span role="status">{status === 'fallback' ? 'Static rendering' : status === 'ready' ? 'Interactive 3D' : 'Loading 3D surface'}</span>

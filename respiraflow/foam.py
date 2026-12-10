@@ -36,10 +36,16 @@ def read_list(text: str, components: int = 1, dtype: type = float) -> np.ndarray
 
 
 def patch_body(text: str, name: str) -> str:
-    match = re.search(rf'(?m)^\s*{name}\s*\{{([^{{}}]*)\}}', text)
+    match = re.search(rf'(?m)^\s*{re.escape(name)}\s*\{{', text)
     if not match:
         raise ValueError(f'Missing OpenFOAM patch {name}')
-    return match[1]
+    start = match.end()
+    depth = 1
+    for brace in re.compile(r'[{}]').finditer(text, start):
+        depth += 1 if brace[0] == '{' else -1
+        if depth == 0:
+            return text[start:brace.start()]
+    raise ValueError(f'Unclosed OpenFOAM patch {name}')
 
 
 def read_field(text: str, key: str, count: int, components: int = 1) -> np.ndarray:

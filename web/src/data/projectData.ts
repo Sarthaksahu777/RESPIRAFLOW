@@ -1,7 +1,7 @@
 export type Status = 'verified' | 'illustrative' | 'unsuccessful'
 export type Phase = 1 | 2 | 3 | 4 | 5 | 6
 
-export type Metric = { id: string; label: string; unit: string; digits: number }
+export type Metric = { id: string; label: string; unit: string; digits: number; reference?: number }
 export type Sample = { label: string; values: Record<string, number>; detail?: string }
 export type Experiment = {
   id: string
@@ -17,6 +17,14 @@ export type Experiment = {
 
 export const asset = (name: string) => `${import.meta.env?.BASE_URL ?? './'}assets/${name}`
 export const source = (phase: Phase) => asset(`reports/phase${phase}.txt`)
+export const reportFiles: Record<Phase, string> = {
+  1: 'reports/phase1/review.md',
+  2: 'reports/phase2/report.md',
+  3: 'reports/phase3/report.md',
+  4: 'reports/phase4/report.md',
+  5: 'reports/phase5/report.md',
+  6: 'reports/phase6/report.md',
+}
 export const number = (value: number, digits: number) => value.toLocaleString('en-US', {
   minimumFractionDigits: digits,
   maximumFractionDigits: digits,
@@ -36,8 +44,8 @@ export const experiments: readonly Experiment[] = [
   {
     id: 'pipe', phase: 1, title: 'Straight-pipe benchmark', axis: 'Reference or CFD mesh',
     description: 'Compare the computed pressure drop with the Hagen–Poiseuille analytical solution.',
-    caveat: 'Rigid circular pipe at a prescribed flow. This checks the numerical method against a known solution.',
-    status: 'verified', metrics: [{...pressure, digits: 8}, pressureError],
+    caveat: 'The benchmark uses a rigid circular pipe at prescribed laminar flow. The analytical relation is Δp = 8μQΔz/(πR⁴). Agreement quantifies numerical error for this known solution before moving to complex geometries.',
+    status: 'verified', metrics: [{...pressure, digits: 8, reference: pipeAnalytical}, pressureError],
     samples: [
       { label: 'Analytical', values: { pressure: pipeAnalytical, error: 0 } },
       { label: 'Coarse', values: { pressure: .22152511, error: 100 * (.22152511 / pipeAnalytical - 1) }, detail: '6,440 cells' },
@@ -48,7 +56,7 @@ export const experiments: readonly Experiment[] = [
   {
     id: 'paired', phase: 2, title: 'Normal vs. narrowed', axis: 'Idealised airway',
     description: 'At the same inlet flow, the symmetric narrowing doubles the mean throat speed and produces a larger pressure drop.',
-    caveat: 'The narrowing reduces area by 50%. Pressure is sampled between z = 70 mm and z = 140 mm. These are synthetic lumens.',
+    caveat: 'The narrowing reduces area by 50%. Δp is the difference in area-weighted static gauge pressure between z = 70 and 140 mm. Mean axial speed is plane flow divided by mesh area. Resistance is Δp divided by inlet flow at this operating point.',
     status: 'verified', metrics: [pressure, throat, speed, resistance],
     samples: [
       { label: 'Normal', values: { pressure: .051137711, throat: .50170336, peak: .99977941, resistance: 325.55278 } },
@@ -145,6 +153,12 @@ export const proximal = {
   cells: 190570, flow: 6, drop: .08201922110516029, peak: .41296603603060145,
   right: 59.88104156646292, left: 40.11895843353709, resistance: 820.1922110516032,
   imbalance: 9.81001168970028e-8, iterations: 199, residual: 9.47289500620494e-8,
+  residualLimit: 1e-7, imbalanceLimit: .5,
+  residuals: { p: 9.47289500620494e-8, Ux: 7.69735497054599e-8, Uy: 5.1204467970301e-8, Uz: 4.77248089869165e-8 },
+  verificationFile: 'results/phase6-proximal-corrected/verification.json',
+  verificationAsset: 'reports/phase6-verification.json',
+  meshFile: 'results/phase6-proximal-corrected/checkMesh.log',
+  mesh: { regions: 1, maxSkewness: 3.82, minDeterminant: .001534 },
   capPressure: 0, inlets: 1, outlets: 2,
   inputs: { density: 1.204, viscosity: 1.81e-5, temperature: 20 },
 }
@@ -158,6 +172,15 @@ export const splitExperiment: Experiment = {
     { label: 'Right main', values: { split: proximal.right } },
     { label: 'Left main', values: { split: proximal.left } },
   ],
+}
+
+export const residualExperiment: Experiment = {
+  id: 'residual', phase: 6, title: 'Steady solver convergence', axis: 'Solved field',
+  description: 'All four terminal initial residuals are below the Phase 6 limit.',
+  caveat: 'Residual convergence measures iterative convergence on the accepted mesh. It gives no estimate of discretisation error.',
+  status: 'verified',
+  metrics: [{ id: 'residual', label: 'Terminal initial residual', unit: 'dimensionless', digits: 10, reference: proximal.residualLimit }],
+  samples: Object.entries(proximal.residuals).map(([label, residual]) => ({ label, values: { residual } })),
 }
 
 export const anatomy = {

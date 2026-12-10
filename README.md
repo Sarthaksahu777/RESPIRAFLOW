@@ -1,7 +1,26 @@
 # RespiraFlow
 
-Phase 1 runs a three-dimensional straight-pipe airflow benchmark and compares OpenFOAM with the Hagen–Poiseuille analytical solution. The benchmark uses a synthetic rigid cylinder. The [protocol](docs/phase1_protocol.md) defines the physical model, numerical method and acceptance criteria. The [environment assessment](docs/phase1_environment.md) records the Windows prerequisites and implementation choices. The [scientific review package](reports/phase1/review.md) records the completed benchmark and run history.
+**Beyond airway anatomy. Into airflow.**
 
+An interactive computational airway research platform exploring how CT-derived airway geometry influences airflow through CFD simulations. RespiraFlow reconstructs selected airway geometries, applies documented engineering assumptions in OpenFOAM, and visualizes computed pressure, velocity and flow distribution. It is a research prototype, not a clinically validated diagnostic system.
+
+**Research question:** How does CT-derived airway geometry influence simulated airflow distribution and pressure losses, and what additional functional information can CFD provide beyond anatomical imaging?
+
+CT shows anatomy; segmentation reconstructs an approximate lumen; CFD calculates fields for a chosen geometry, solver, fluid and boundary conditions. Those calculated fields are not direct patient measurements.
+
+## Explore and reproduce
+
+- [Methodology](docs/RESEARCH_METHODOLOGY.md) · [Reproducibility guide](docs/REPRODUCIBILITY.md) · [Science-fair demo](docs/SCIENCE_FAIR_DEMO.md)
+- [Phase reports](reports/) · [Phase 1 analytical protocol](docs/phase1_protocol.md) · [Phase 16–18 benchmark and uncertainty reports](reports/phase16-18/)
+- [Interactive website](web/README.md)
+
+## Evidence at a glance
+
+The Phase 1 straight-pipe benchmark's analytical pressure drop is 0.217200 Pa; coarse, medium and fine errors were 1.99%, 0.96% and 0.53%. For Case 03 at 6 L/min, three meshes (23,250 / 66,218 / 139,858 cells) gave static drops of 0.222309 / 0.239642 / 0.243842 Pa and total-pressure losses of 0.120206 / 0.126556 / 0.125312 Pa. Total loss is non-monotonic; mesh independence is unresolved. Phase 19 controlled narrowing increased simulated pressure drop, while the matched-area concentric/eccentric pair differed in pressure and outlet split. These findings are numerical evidence under specified assumptions, not clinical validation.
+
+## Project workflow
+
+CT → segmentation → 3D reconstruction → volume meshing → OpenFOAM CFD → numerical analysis → interactive visualization.
 ## Run on Windows PowerShell
 
 Use a repository and results path without spaces for native OpenFOAM. From the repository root, create the project-local Python environment.
@@ -50,7 +69,7 @@ $env:MPLCONFIGDIR = Join-Path (Get-Location) '.tools/matplotlib'
 
 The analytical command and the tests in `test_benchmark.py` also work with Python's standard library alone. The real-solver integration test runs the coarse case when the OpenFOAM tools are on PATH. The full command returns exit code 0 when all numerical criteria pass, 2 when the solver produced results but a criterion failed, and 1 for reported setup or execution errors.
 
-The run directory contains the exact configuration and package versions, a technical report, verification JSON, comparison CSV and inspection PNGs. Each mesh directory retains the OpenFOAM dictionaries, the generated mesh, solved `U`, `p` and `phi` fields, and the tool logs and sampled data. Open a case's `pipe.foam` in ParaView if available. Native `p` is kinematic pressure in m²/s². The Python output converts it to Pa using the configured density.
+The run directory contains the exact configuration and package versions, a technical report, verification JSON, comparison CSV and inspection PNGs. Each mesh directory retains the OpenFOAM dictionaries, the generated mesh, solved `U`, `p` and `phi` fields, and the tool logs and sampled data. Open a case's `pipe.foam` in ParaView if available. Native `p` is kinematic pressure in mÂ²/sÂ². The Python output converts it to Pa using the configured density.
 
 Physical values and thresholds live in [the Phase 1 configuration](configs/phase1.json). When changing the sampling locations or axial mesh counts, keep all three sampling stations on interior mesh faces for every mesh.
 
@@ -106,3 +125,53 @@ The Phase 6 tests run with `python -m unittest discover -s tests -p test_phase6.
 ## Run the Phase 7 exhibition
 
 The static exhibit in `web/` presents the completed research, including the actual Case 01 surfaces, recorded CFD results and guided presentation. The built `web/dist/` folder runs from a local HTTP server without an internet connection. [Exhibit setup, sources and verification](web/README.md)
+
+## Reproduce AeroPath Case 03 Phases 12â€“15
+
+The study extends the accepted Case 03 cases under local_data/phase8/case3/cfd_prep. Keep the original source and Phase 8â€“11 evidence in place. The scientific driver uses the existing Python and Phase 6 requirements, bundled Gmsh 4.15.2 and FoamWin Foundation 14. It checks the saved configuration and source digests before starting.
+
+Run from the repository root in PowerShell. Use a fresh output path for each new solve.
+
+```powershell
+.\.venv\Scripts\python.exe -m respiraflow.phase12 --output results/case03-reproduction
+.\.venv\Scripts\python.exe -m respiraflow.phase15 --output results/case03-reproduction --web-assets web/public/assets/case03 --reports reports
+npm.cmd --prefix web test
+npm.cmd --prefix web run build
+```
+
+The second command also works with the existing solved study at results/case03-phase12-15. Omit the last two export options to keep the regenerated reports and exhibit assets within the result directory. Each output includes an artifact manifest, native logs and verification, advanced metrics, VTP trajectories, a figure pack and lightweight offline data. The refined mesh reuses the fine exterior triangulation exactly and the 3, 6 and 9 L/min runs share the refined mesh. The earlier coarse and fine surfaces differ slightly. [Mesh convergence](reports/phase12_mesh_convergence.md) Â· [Advanced CFD analysis](reports/phase13_advanced_cfd_analysis.md) Â· [Visualization](reports/phase14_flow_visualization.md) Â· [Exhibit integration](reports/phase15_exhibition_integration.md)
+
+## Final Case 03 research package
+
+Phases 16â€“18 add a separately documented Bates Case B benchmark, controlled changes to the Case 03 inlet profile and right outlet pressure, and an offline poster and five-minute presentation. The [research report](reports/phase16-18/research-report.md) explains the findings and evidence limits. The [reproducibility guide](reports/phase16-18/reproducibility.md) gives the dataset retrieval, separate OpenFOAM cases, packaging and exhibit commands. The native evidence, figures, printable files and SHA-256 manifest are under results/case03-phase16-18. The downloadable exhibit assets remain available from the production website.
+
+## Controlled Case 03 narrowing and two-case comparison
+
+The next research cycle uses the accepted Case 03 surface and solver settings. Phase 19 applies a compact tracheal deformation and validates the matched area target and unchanged caps. The lesion-length gate is documented in the [Stage 1 report](reports/phase19_stenosis_experiments.md). Phase 20 reconstructs one additional proximal domain from already available Case 02 data using the installed headless Slicer Python/VTK runtime. The [Stage 2 report](reports/phase20_multicase_analysis.md) explains case selection and compares only accepted fields.
+
+From the repository root, the commands below reproduce the recorded order. Use new output paths with --output to retain the existing evidence. The initial mesh commands for area50, area65 and eccentric50 preserve their failed quality checks. Run the retry commands independently of those status codes.
+
+```powershell
+.\.venv\Scripts\python.exe -m respiraflow.phase19 area25
+.\.venv\Scripts\python.exe -m respiraflow.phase19 area50
+.\.venv\Scripts\python.exe -m respiraflow.phase19 area65
+.\.venv\Scripts\python.exe -m respiraflow.phase19 eccentric50
+.\.venv\Scripts\python.exe -m respiraflow.phase19 area50 --retry-mesh --flow-plan primary
+.\.venv\Scripts\python.exe -m respiraflow.phase19 area65 --retry-mesh
+.\.venv\Scripts\python.exe -m respiraflow.phase19 eccentric50 --retry-mesh --flow-plan mesh
+.\.venv\Scripts\python.exe -m respiraflow.phase19 area65 --retry-mesh --retry-near-mm .47
+.\.venv\Scripts\python.exe -m respiraflow.phase19 area65 --remesh-local-wall --flow-plan mesh
+.\.venv\Scripts\python.exe -m respiraflow.phase19 area50 --resume-flow 3
+.\.venv\Scripts\python.exe -m respiraflow.phase19 area50 --resume-flow 9
+.\.venv\Scripts\python.exe -m respiraflow.phase19 area65 --resume-flow 6 --mesh-trial local-wall-mesh
+.\.venv\Scripts\python.exe -m respiraflow.phase19 eccentric50 --resume-flow 3
+.\.venv\Scripts\python.exe -m respiraflow.phase19 eccentric50 --resume-flow 6
+.\.venv\Scripts\python.exe -m respiraflow.phase19 eccentric50 --resume-flow 9 --diagnostic-iterations 276
+.\.venv\Scripts\python.exe -m respiraflow.phase19 summary
+.\.venv\Scripts\python.exe -m respiraflow.phase20
+.\.venv\Scripts\python.exe -m respiraflow.phase20 --retry-mesh .47
+.\.venv\Scripts\python.exe -m respiraflow.phase20 --retry-surface .65
+.\.venv\Scripts\python.exe -m respiraflow.phase20 --retry-surface .50
+```
+
+The eccentric 9 L/min diagnostic uses the archived stop iteration as a replay cap and applies the original acceptance gates. The Phase 20 initial run, volume retry and first surface retry record rejected attempts. Keep each stageâ€™s fresh output path consistent across its commands and pass a fresh `--report` path for summaries to preserve existing reports. Use `--stage1` to point to a reproduced Stage 1 and `--slicer-python` to select an installed Slicer runtime. The [execution checkpoint](reports/phase19_20_execution_checkpoint.md) records the interrupted-run recovery commands and the [artifact manifest](results/research-cycle/artifact-manifest.json) inventories the archived evidence.

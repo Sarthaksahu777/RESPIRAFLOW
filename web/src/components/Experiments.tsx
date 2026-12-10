@@ -1,7 +1,8 @@
 import { lazy, Suspense, useRef, useState, type ComponentProps } from 'react'
 import { useInView } from 'motion/react'
 import { Activity, BookOpen, ChevronDown, CircleAlert, CircleCheck, SlidersHorizontal } from 'lucide-react'
-import { asset, experiments, findings, number, proximal, source, splitExperiment, type Experiment } from '../data/projectData'
+import { asset, experiments, findings, number, proximal, residualExperiment, source, splitExperiment, type Experiment } from '../data/projectData'
+import { AirwayStill } from './AirwayViewer'
 
 const Chart = lazy(() => import('./Chart'))
 const labTabs = [
@@ -68,6 +69,7 @@ export function ExperimentPanel({ experiment, playground = false }: { experiment
         </select>
       </label>
       <ChartSlot experiment={experiment} metric={metric} selection={playground ? selected : -1} onPick={playground ? setSelected : undefined} />
+      {metric.reference !== undefined && <p className="chart-reference">Dashed line · {experiment.id === 'pipe' ? 'Analytical reference' : 'Convergence limit'} {metric.reference} {metric.unit}</p>}
       {playground && <div className="playground-controls">
         <label>Recorded case <input type="range" aria-label="Recorded case" aria-valuetext={current.label}
           min={0} max={experiment.samples.length - 1} step={1} value={selected}
@@ -79,8 +81,27 @@ export function ExperimentPanel({ experiment, playground = false }: { experiment
   </div>
 }
 
-function CasePanel() {
-  const [display, setDisplay] = useState<'fields' | 'split'>('fields')
+export function NumericalChecks({ chart = true }: { chart?: boolean }) {
+  const metric = residualExperiment.metrics[0]
+  return <div className="numerical-checks">
+    <h4>Solver convergence and conservation</h4>
+    <dl>
+      <div><dt>Steady iterations</dt><dd>{proximal.iterations}</dd></div>
+      <div><dt>Largest terminal initial residual</dt><dd>{proximal.residual.toExponential(2)} <small>limit {proximal.residualLimit.toExponential()}</small></dd></div>
+      <div><dt>Terminal mass imbalance</dt><dd>{proximal.imbalance.toExponential(2)}% <small>limit {proximal.imbalanceLimit}%</small></dd></div>
+    </dl>
+    {chart && <>
+      <ChartSlot experiment={residualExperiment} metric={metric} />
+      <p className="chart-reference">Dashed line · convergence limit {proximal.residualLimit.toExponential()}</p>
+      <DataTable experiment={residualExperiment} />
+    </>}
+    <p className="muted">{residualExperiment.caveat}</p>
+    <a className="text-link" href={asset(proximal.verificationAsset)} target="_blank" rel="noreferrer"><BookOpen size={15} /> Phase 6 verification JSON</a>
+  </div>
+}
+
+export function CasePanel() {
+  const [display, setDisplay] = useState<'fields' | 'split' | 'domain' | 'checks'>('fields')
   const readings = [
     [number(proximal.flow, 0), 'L/min', 'Prescribed inlet flow'],
     [number(proximal.drop, 5), 'Pa', 'Static pressure drop'],
@@ -106,16 +127,23 @@ function CasePanel() {
       <div className="model-switch" aria-label="Phase 6 visualization">
         <button type="button" aria-pressed={display === 'fields'} onClick={() => setDisplay('fields')}>Pressure and velocity</button>
         <button type="button" aria-pressed={display === 'split'} onClick={() => setDisplay('split')}>Outlet flow chart</button>
+        <button type="button" aria-pressed={display === 'domain'} onClick={() => setDisplay('domain')}>Computational domain</button>
+        <button type="button" aria-pressed={display === 'checks'} onClick={() => setDisplay('checks')}>Numerical checks</button>
       </div>
       {display === 'fields' ? <figure className="field-figure">
         <a href={asset('phase6-fields.png')} target="_blank" rel="noreferrer" aria-label="Open the full pressure and velocity figure">
           <img src={asset('phase6-fields.png')} loading="lazy" alt="Side-by-side cell-centre static gauge pressure and speed in a 2 mm oblique airway band, with scales in pascals and metres per second." />
         </a>
         <figcaption>Recorded OpenFOAM fields across an oblique band. Select the image to enlarge.</figcaption>
-      </figure> : <>
+      </figure> : display === 'split' ? <>
         <ChartSlot experiment={splitExperiment} metric={splitExperiment.metrics[0]} />
         <DataTable experiment={splitExperiment} />
-      </>}
+      </> : display === 'domain' ? <div className="case-domain">
+        <figure><AirwayStill model="proximal" /><figcaption>Prepared surface · {proximal.inlets} inlet and {proximal.outlets} outlets</figcaption></figure>
+        <figure><img src={asset('phase6-mesh-cut.png')} alt="Oblique cut through the accepted Phase 6 native OpenFOAM mesh" />
+          <figcaption>{number(proximal.cells, 0)} cells · {proximal.mesh.regions} connected region</figcaption></figure>
+        <p>Native mesh check passed. Maximum skewness {proximal.mesh.maxSkewness}. Minimum cell determinant {proximal.mesh.minDeterminant}.</p>
+      </div> : <NumericalChecks />}
     </div>
     <div className="case-branch">
       <h4>Computed branch flow</h4>
@@ -128,9 +156,9 @@ function CasePanel() {
   </div>
 }
 
-export function Lab() {
-  const [tab, setTab] = useState('paired')
-  const [selected, setSelected] = useState('paired')
+export function Lab({ initialTab = 'paired' }: { initialTab?: 'pipe' | 'paired' | 'case' }) {
+  const [tab, setTab] = useState<string>(initialTab)
+  const [selected, setSelected] = useState<string>(initialTab)
   const active = labTabs.find(group => group.id === tab) ?? labTabs[1]
   const dataset = experiments.find(exp => exp.id === selected) ?? experiments[1]
   const choose = (index: number) => {
@@ -162,7 +190,15 @@ export function Lab() {
         <summary>View the original velocity comparison <ChevronDown size={16} /></summary>
         <img src={asset('phase2-velocity.png')} loading="lazy" alt="Phase 2 CFD velocity contours for the normal and symmetrically narrowed airway." />
       </details>}
-      {(tab === 'controlled' || tab === 'sensitivity') && <p className="science-note"><CircleAlert size={19} /> <span><b>{findings.eccentric.title}.</b> {findings.eccentric.detail}</span></p>}
+      {(tab === 'controlled' || tab === 'sensitivity') && <>
+        <p className="science-note"><CircleAlert size={19} /> <span><b>{findings.eccentric.title}.</b> {findings.eccentric.detail}</span></p>
+        <details className="lab-figure">
+          <summary>Inspect the recorded eccentric residuals <ChevronDown size={16} /></summary>
+          <img src={asset('phase4-eccentric-residuals.png')} loading="lazy" alt="Recorded residual histories for unsuccessful eccentric stenosis runs." />
+          <p className="muted">Diagnostic solver history for an unsuccessful experiment. Quantitative eccentric pressure and velocity remain unresolved.</p>
+          <ReportLink phase={4} />
+        </details>
+      </>}
     </div>
   </div>
 }

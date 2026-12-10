@@ -91,23 +91,23 @@ def read_msh2(path: Path) -> tuple[np.ndarray, list[tuple[int, int, list[int]]]]
     return np.asarray(list(nodes.values())), elements
 
 
-def cap_geometry(case: Path, wall, loops: dict, gmsh_run) -> tuple[np.ndarray, dict]:
+def cap_geometry(case: Path, wall, loops: dict, gmsh_run, *, planes=PLANES, edge_mm=EDGE_MM) -> tuple[np.ndarray, dict]:
     commands = [
         'Mesh.MshFileVersion = 2.2;',
         'Mesh.Algorithm = 6;',
-        f'Mesh.MeshSizeMin = {EDGE_MM};',
-        f'Mesh.MeshSizeMax = {EDGE_MM};',
+        f'Mesh.MeshSizeMin = {edge_mm};',
+        f'Mesh.MeshSizeMax = {edge_mm};',
     ]
     # Planar cap meshing in millimetres keeps the wall's rim nodes and inserts interior nodes.
     for patch_id, (name, loop) in enumerate(loops.items(), 1):
-        point, direction = PLANES[name]
+        point, direction = planes[name]
         transform = trimesh.geometry.plane_transform(point, direction)
         xy = trimesh.transform_points(wall.vertices[loop], transform)[:, :2]
         if not Polygon(xy).is_valid:
             raise ValueError(f'Invalid projected rim polygon on {name}')
         ids = np.arange(1, len(loop) + 1) + 1000 * patch_id
         for node, xyz in zip(ids, wall.vertices[loop], strict=True):
-            commands.append(f'Point({node}) = {{{xyz[0]:.17g},{xyz[1]:.17g},{xyz[2]:.17g},{EDGE_MM}}};')
+            commands.append(f'Point({node}) = {{{xyz[0]:.17g},{xyz[1]:.17g},{xyz[2]:.17g},{edge_mm}}};')
         for node, successor in zip(ids, np.roll(ids, -1), strict=True):
             commands.append(f'Line({node}) = {{{node},{successor}}};')
         lines = ','.join(map(str, ids))
@@ -125,7 +125,7 @@ def cap_geometry(case: Path, wall, loops: dict, gmsh_run) -> tuple[np.ndarray, d
     labels[~rim] = np.arange(len(wall.vertices), len(wall.vertices) + (~rim).sum())
     all_points = np.vstack((wall.vertices, points[~rim]))
     groups = {'wall': wall.faces}
-    for patch_id, (name, (_, direction)) in enumerate(PLANES.items(), 1):
+    for patch_id, (name, (_, direction)) in enumerate(planes.items(), 1):
         faces = labels[np.asarray([face for _, patch, face in elements if patch == patch_id])]
         xyz = all_points[faces]
         backwards = np.cross(xyz[:, 1] - xyz[:, 0], xyz[:, 2] - xyz[:, 0]) @ direction < 0

@@ -1,11 +1,11 @@
 import { useEffect, useRef } from 'react'
 import { init, use, type EChartsType } from 'echarts/core'
 import { BarChart } from 'echarts/charts'
-import { GridComponent, TooltipComponent } from 'echarts/components'
+import { GridComponent, MarkLineComponent, TooltipComponent } from 'echarts/components'
 import { SVGRenderer } from 'echarts/renderers'
 import type { Experiment, Metric } from '../data/projectData'
 
-use([BarChart, GridComponent, TooltipComponent, SVGRenderer])
+use([BarChart, GridComponent, MarkLineComponent, TooltipComponent, SVGRenderer])
 
 export default function Chart({ experiment, metric, selection = -1, onPick }: {
   experiment: Experiment; metric: Metric; selection?: number; onPick?: (index: number) => void
@@ -44,7 +44,8 @@ export default function Chart({ experiment, metric, selection = -1, onPick }: {
       yAxis: {
         type: 'value', min: 0, name: `${metric.label} (${metric.unit})`, nameLocation: 'end',
         nameTextStyle: { color: '#a1b8c8', align: 'left', fontSize: 12 },
-        axisLabel: { color: '#adc2ce', fontSize: 11 },
+        axisLabel: { color: '#adc2ce', fontSize: 11,
+          formatter: (value: number) => value && Math.abs(value) < .001 ? value.toExponential(1) : String(value) },
         splitLine: { lineStyle: { color: '#1d3444', type: 'dashed' } },
       },
       series: [{
@@ -54,7 +55,12 @@ export default function Chart({ experiment, metric, selection = -1, onPick }: {
           itemStyle: { color: index === selection ? '#b1fff8' : index % 2 === 0 ? '#37cfc7' : '#76a6f5', borderRadius: [3, 3, 0, 0] },
         })),
         label: { show: !compact(), position: 'top', color: '#e0eff6', fontSize: 11,
-          formatter: ({ value }: { value: number }) => value.toFixed(metric.digits) },
+          formatter: ({ value }: { value: number }) => value && Math.abs(value) < .001
+            ? value.toExponential(2) : value.toFixed(metric.digits) },
+        markLine: metric.reference === undefined ? undefined : {
+          silent: true, symbol: 'none', lineStyle: { color: '#efbe7d', type: 'dashed' },
+          label: { show: false }, data: [{ yAxis: metric.reference }],
+        },
       }],
     }, { notMerge: true })
     const click = (event: { dataIndex?: number }) => {

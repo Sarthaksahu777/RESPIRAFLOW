@@ -45,7 +45,8 @@ def run_gmsh(case: Path, name: str, dimension: str, gmsh: Path) -> None:
         raise RuntimeError(f'Gmsh did not write {name}.msh')
 
 
-def tetrahedral_mesh(case: Path, geometry: dict, gmsh: Path) -> None:
+def tetrahedral_mesh(case: Path, geometry: dict, gmsh: Path, *,
+                     min_size_m=.00072, max_size_m=.00145, size_field='') -> None:
     # Gmsh keeps the audited triangles as its boundary to preserve all cap regions.
     surface = case / 'domain.off'
     with surface.open(encoding='ascii') as stream:
@@ -82,8 +83,9 @@ Mesh.Algorithm3D = 10;
 Mesh.Optimize = 1;
 Mesh.MshFileVersion = 2.2;
 Mesh.MeshSizeExtendFromBoundary = 0;
-Mesh.MeshSizeMin = 0.00072;
-Mesh.MeshSizeMax = 0.00145;
+Mesh.MeshSizeMin = {min_size_m:.12g};
+Mesh.MeshSizeMax = {max_size_m:.12g};
+{size_field}
 """, encoding='ascii')
     run_gmsh(case, 'airway', '3', gmsh)
     run_tool(case, 'gmshToFoam', 'airway.msh')
@@ -96,7 +98,7 @@ Mesh.MeshSizeMax = 0.00145;
     boundary.write_text(text, encoding='ascii')
 
 
-def write_fields(case: Path) -> None:
+def write_fields(case: Path, *, flow=FLOW) -> None:
     outlets_u = '\n'.join(f'{name} {{ type pressureInletOutletVelocity; value uniform (0 0 0); }}'
                           for name in OUTLETS)
     outlets_p = '\n'.join(f'{name} {{ type fixedValue; value uniform 0; }}' for name in OUTLETS)
@@ -105,7 +107,7 @@ dimensions [0 1 -1 0 0 0 0];
 internalField uniform (0 0 0);
 boundaryField
 {{
-    inlet {{ type flowRateInletVelocity; volumetricFlowRate {FLOW}; value uniform (0 0 0); }}
+    inlet {{ type flowRateInletVelocity; volumetricFlowRate {flow}; value uniform (0 0 0); }}
     {outlets_u}
     wall {{ type noSlip; }}
 }}
@@ -122,7 +124,7 @@ boundaryField
 """, 'volScalarField')
 
 
-def mesh_boundaries(case: Path, geometry: dict) -> tuple[dict, dict]:
+def mesh_boundaries(case: Path, geometry: dict, *, frame='lps') -> tuple[dict, dict]:
     mesh = case / 'constant/polyMesh'
     points = read_list(read_foam(mesh / 'points'), 3)
     owners = read_list(read_foam(mesh / 'owner'), dtype=int)
@@ -165,7 +167,7 @@ def mesh_boundaries(case: Path, geometry: dict) -> tuple[dict, dict]:
         area_error = 100 * (areas.sum() * 1e6 / goal['area_mm2'] - 1)
         info[name] = {
             'faces': count, 'area_mm2': float(areas.sum() * 1e6), 'area_change_pct': float(area_error),
-            'centroid_lps_mm': (1000 * np.average(centers, axis=0, weights=areas)).tolist(),
+            f'centroid_{frame}_mm': (1000 * np.average(centers, axis=0, weights=areas)).tolist(),
             'aligned_area_fraction': float(normals.sum(0) @ goal['outward_normal'] / areas.sum()),
         }
     return {'owners': owners, 'neighbours': neighbours, 'cells': n_cells, 'patches': patches}, info
@@ -220,7 +222,7 @@ def write_solver_history(case: Path, log: str) -> tuple[list[dict], list[list[st
 
 
 def verify(case: Path, mesh: dict, log: str, mesh_accepted: bool,
-           solver_seconds: float, failure: str | None) -> dict:
+           solver_seconds: float, failure: str | None, *, target_flow=FLOW) -> dict:
     history, continuity = write_solver_history(case, log)
     if failure:
         finite = [row for row in continuity if np.isfinite(np.asarray(row, dtype=float)).all()]
@@ -232,7 +234,7 @@ def verify(case: Path, mesh: dict, log: str, mesh_accepted: bool,
             'last_logged_continuity': continuity[-1] if continuity else None,
         }
     try:
-        results = measure(case, mesh, log, history, mesh_accepted)
+        results = measure(case, mesh, log, history, mesh_accepted, target_flow=target_flow)
     except (RuntimeError, ValueError, OSError) as exc:
         return {'accepted': False, 'solver_seconds': solver_seconds, 'measurement_failure': str(exc),
                 'checks': {'mesh_accepted': mesh_accepted, 'mass_conservation': None}}
@@ -267,8 +269,15 @@ def plot_fields(case: Path) -> None:
 
 
 
-def measure(case: Path, mesh: dict, log: str, history: list[dict], mesh_accepted: bool) -> dict:
+def conservative_cell_flux(owners, neighbours, face_flux, cells):
+    """Owner-oriented flux is outgoing for the owner and incoming for the neighbour."""
+    return (np.bincount(owners, weights=face_flux, minlength=cells)
+            - np.bincount(neighbours, weights=face_flux[:len(neighbours)], minlength=cells))
+
+
+def measure(case: Path, mesh: dict, log: str, history: list[dict], mesh_accepted: bool, *, target_flow=FLOW) -> dict:
     time = latest_fields(case)
+    frame = mesh.get('frame', 'lps')
     phi = read_foam(time / 'phi')
     owners, neighbours = mesh['owners'], mesh['neighbours']
     internal = read_field(phi, 'internalField', len(neighbours))
@@ -290,11 +299,10 @@ def measure(case: Path, mesh: dict, log: str, history: list[dict], mesh_accepted
     if inlet <= 0:
         raise ValueError('Terminal inlet did not carry net inflow')
     # Conservative finite-volume continuity from the native face flux, including every wall face.
-    cell_net = (np.bincount(owners, weights=face_flux, minlength=mesh['cells'])
-                - np.bincount(neighbours, weights=internal, minlength=mesh['cells']))
+    cell_net = conservative_cell_flux(owners, neighbours, face_flux, mesh['cells'])
     residual_ok = converged(log, history, CONFIG.initial_residual_limit, float(time.name))
     balance = 100 * abs(net_outlets + wall - inlet) / inlet
-    inlet_error = 100 * abs(inlet - FLOW) / FLOW
+    inlet_error = 100 * abs(inlet - target_flow) / target_flow
     wall_absolute = metrics['wall']['inward_m3_s'] + metrics['wall']['outward_m3_s']
     local = np.abs(cell_net).sum() / inlet
     mass_ok = (balance <= CONFIG.mass_imbalance_limit_pct and inlet_error <= 0.01
@@ -335,7 +343,7 @@ def measure(case: Path, mesh: dict, log: str, history: list[dict], mesh_accepted
         result['outputs'] = {
             'area_mean_gauge_pressure_pa': mean_p,
             'static_pressure_drop_pa': drop, 'resistance_pa_s_m3': drop / inlet,
-            'peak_speed_m_s': float(speeds[peak]), 'peak_lps_mm': (centres[peak] * 1000).tolist(),
+            'peak_speed_m_s': float(speeds[peak]), f'peak_{frame}_mm': (centres[peak] * 1000).tolist(),
             'outlet_split_pct': {name: 100 * metrics[name]['net_outward_m3_s'] / net_outlets
                                  for name in OUTLETS},
             'bulk_reynolds_number': {
@@ -347,8 +355,8 @@ def measure(case: Path, mesh: dict, log: str, history: list[dict], mesh_accepted
                                           np.quantile(speeds, [0, .05, .50, .95, .99, 1]).tolist())),
             'static_pressure_range_pa': [float(pressure.min()), float(pressure.max())],
         }
-        np.savez_compressed(case / 'converged-fields.npz', cell_centres_lps_mm=centres * 1000,
-                            gauge_pressure_pa=pressure, velocity_lps_m_s=velocity)
+        np.savez_compressed(case / 'converged-fields.npz', **{f'cell_centres_{frame}_mm': centres * 1000,
+                            'gauge_pressure_pa': pressure, f'velocity_{frame}_m_s': velocity})
     return result
 
 

@@ -1,0 +1,38 @@
+{
+  "benchmark_openfoam_screen": false,
+  "phase_17_cases": {
+    "Center-weighted inlet": {
+      "flow": 5.999999999999999,
+      "right_pct": 46.131535418069745,
+      "static_pa": 0.11193338589822302,
+      "total_pa": 0.16833154051089838,
+      "static_resistance_pa_s_m3": 1119.3338589822304,
+      "total_resistance_pa_s_m3": 1683.315405108984,
+      "imbalance": 8.891546758131124e-09,
+      "peak_m_s": 1.4166708376985266,
+      "iterations": 188
+    },
+    "Right outlet +0.050 Pa": {
+      "flow": 5.999999999999995,
+      "right_pct": 47.13928054155301,
+      "static_pa": 0.2475264176944465,
+      "total_pa": 0.1261911758504648,
+      "static_resistance_pa_s_m3": 2475.264176944467,
+      "total_resistance_pa_s_m3": 1261.911758504649,
+      "imbalance": 3.2662250681880804e-08,
+      "peak_m_s": 0.8704549811764136,
+      "iterations": 155
+    }
+  },
+  "baseline_6_l_min": {
+    "flow": 5.999999999999995,
+    "right_pct": 48.84312477431503,
+    "static_pa": 0.2438422561449157,
+    "total_pa": 0.12531165821553403,
+    "static_resistance_pa_s_m3": 2438.4225614491593,
+    "total_resistance_pa_s_m3": 1253.1165821553413,
+    "imbalance": 4.339817394338756e-08,
+    "peak_m_s": 0.8468472739817694,
+    "iterations": 182
+  }
+}

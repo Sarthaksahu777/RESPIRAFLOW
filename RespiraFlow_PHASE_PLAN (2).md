@@ -230,27 +230,15 @@ Tasks:
 
 **Exit criteria:** Governance and data permissions are appropriate; methods are reproducible; validation evidence is proportionate to the claims. If independent measurements are unavailable, describe outputs as exploratory computational analysis, not clinically validated predictions.
 
-## Phase 7 — Clinician-evaluable research application
+## Phase 7 — RSBVP interactive research exhibit
 
-**Goal:** Build a usable application around capabilities that have already been scientifically implemented and checked.
+**Status.** Completed and verified locally on 10 December 2026 under the exhibition brief.
 
-Do not build a polished interface before the underlying engine is dependable.
+**Deliverable.** A React and Vite single-page exhibit in `web/` with a portable static build. It presents the actual AeroPath reconstruction and proximal solver domain, archived CFD experiments, computational workflow, verification evidence and a nine-slide guided presentation. The exhibit evaluates the presentation of existing results. Case import, live solving and clinical usability studies remain future research application work.
 
-Potential minimum features:
+**Acceptance evidence.** The production build and data tests passed. The exhibit loaded from a local static server while Chrome blocked external requests. Browser checks exercised the 3D viewer and static fallback, responsive navigation, data controls, recorded fields, workflow and presentation. The physical validation limits and unsuccessful experiments are visible in the exhibit.
 
-- Import an approved geometry or case package.
-- Display the 3D airway and anatomical measurements.
-- Run or load a traceable CFD case.
-- Display pressure and velocity results with units, scales and legends.
-- Compare explicitly defined computational scenarios.
-- Present sensitivity or uncertainty information alongside point estimates.
-- Generate a report containing input provenance, geometry decisions, boundary conditions, solver settings, outputs, verification evidence and limitations.
-- Make clear that outputs are research estimates and not diagnosis or treatment advice.
-- Evaluate usability with qualified research/clinical users under supervision.
-
-**Deliverable:** Clinician-evaluable research application prototype.
-
-**Exit criteria:** A reviewer can trace the inputs and settings, understand the output definitions, inspect uncertainty and identify what the application cannot conclude. This does not authorise clinical deployment or medical-device use.
+[Exhibition setup and testing](web/README.md) · [Phase 6–7 checkpoint](RespiraFlow_PROGRESS_PHASE_6-7.md)
 
 ## Phase 8 — Research communication and novelty audit
 

@@ -1,0 +1,8 @@
+# AeroPath Case 01 attribution
+
+Erlend Hofstad, David Bouget, Andre Pedersen, Karen-Helene Støverud, Thomas Langø and Håkon Olav Leira (2023).
+AeroPath: An airway segmentation benchmark dataset with challenging pathology (v1).
+Zenodo. https://doi.org/10.5281/zenodo.10069289
+Creative Commons Attribution 4.0 International. https://creativecommons.org/licenses/by/4.0/
+
+RespiraFlow reconstructed and repaired the Phase 5 Case 01 surface, derived the Phase 6 proximal capped surface, and converted the two surfaces to GLB for display. The display conversion reorients, recentres and converts the geometry to metres and adds normals. The PNG previews render the corresponding derivatives. The Phase 6 pressure and velocity figure is a computational result under a prescribed engineering boundary condition. The distribution contains no raw CT data.

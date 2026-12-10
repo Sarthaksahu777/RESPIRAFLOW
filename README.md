@@ -102,3 +102,7 @@ The two local eccentric evidence archives are documented in the [retention and r
 Phase 6 uses the locally retained AeroPath Case 01 CT, labels and accepted Phase 5 STL. Load the Windows Python and FoamWin 14 environment above, including bundled Gmsh 4.15.2. Install the additional Python requirements from `configs/phase6-requirements.txt`. The report gives the two commands for rebuilding and checking the initial mesh, then applying the recorded correction and running the solver. The correction expects the exact original Gmsh mesh digest. [Phase 6 reproduction instructions](reports/phase6/report.md#reproduction)
 
 The Phase 6 tests run with `python -m unittest discover -s tests -p test_phase6.py` in the same environment. The study's raw meshes, solver fields and logs live in the ignored `results/` directory. The earlier four-outlet experiment and its evidence locations are documented in the [pilot report](reports/phase6/four_outlet_pilot.md).
+
+## Run the Phase 7 exhibition
+
+The static exhibit in `web/` presents the completed research, including the actual Case 01 surfaces, recorded CFD results and guided presentation. The built `web/dist/` folder runs from a local HTTP server without an internet connection. [Exhibit setup, sources and verification](web/README.md)
